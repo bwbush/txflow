@@ -137,16 +137,17 @@ fn transactions_no_release_sends_are_a_warning() {
 
 #[test]
 fn durations_are_bounded() {
-    let report = run("  releases:\n    - { select: { pattern: ds }, target: europe, at: 2h }\n");
+    let report = run("  releases:\n    - { select: { pattern: ds }, target: europe, at: 721h }\n");
     assert!(!report.ok);
     assert!(
-        report.errors[0].contains("longer than one hour"),
+        report.errors[0].contains("longer than 30 days"),
         "{:?}",
         report.errors
     );
-    let report = run("  releases:\n    - { select: { pattern: ds }, target: europe, at: 4000s }\n");
+    let report =
+        run("  releases:\n    - { select: { pattern: ds }, target: europe, at: 2592001s }\n");
     assert!(
-        report.errors[0].contains("longer than one hour"),
+        report.errors[0].contains("longer than 30 days"),
         "{:?}",
         report.errors
     );
@@ -463,25 +464,25 @@ fn a_spec_survives_a_serialise_round_trip() {
 }
 
 #[test]
-fn offsets_sharing_the_one_hour_cap_in_every_spelling() {
+fn offsets_sharing_the_offset_cap_in_every_spelling() {
     for spelling in [
-        "  releases:\n    - { select: { names: [ds/x1] }, target: europe, spacing: 7200000 }\n",
-        "  releases:\n    - { select: { names: [ds/x1] }, target: europe, spacing: 7200000ms }\n",
+        "  releases:\n    - { select: { names: [ds/x1] }, target: europe, spacing: 2592000001 }\n",
+        "  releases:\n    - { select: { names: [ds/x1] }, target: europe, spacing: 2592000001ms }\n",
     ] {
         let report = run(spelling);
         assert!(!report.ok, "{:?}", report.errors);
         assert!(
-            report.errors[0].contains("longer than one hour"),
+            report.errors[0].contains("longer than 30 days"),
             "{:?}",
             report.errors
         );
     }
     let report = run_with_params(
         "  releases:\n    - { select: { names: [ds/x1] }, target: europe, spacing: \"{{ big }}\" }\n",
-        "big: 3600001",
+        "big: 2592000001",
     );
     assert!(
-        !report.ok && report.errors[0].contains("longer than one hour"),
+        !report.ok && report.errors[0].contains("longer than 30 days"),
         "{:?}",
         report.errors
     );
