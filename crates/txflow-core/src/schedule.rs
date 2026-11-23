@@ -59,13 +59,13 @@ impl Offset {
         }
     }
 
-    /// This offset in milliseconds, with the same one-hour cap `duration`
+    /// This offset in milliseconds, with the same cap (`MAX_OFFSET_MS`) `duration`
     /// applies to unit text. Errors name what was written, not the field; the
     /// caller prefixes the field.
     fn resolve_ms(&self, params: &BTreeMap<String, i64>) -> std::result::Result<u64, String> {
         let capped = |ms: u64, written: &str| {
             if ms > MAX_OFFSET_MS {
-                return Err(format!("`{written}` is longer than one hour"));
+                return Err(format!("`{written}` is longer than {MAX_OFFSET_TEXT}"));
             }
             Ok(ms)
         };
@@ -211,8 +211,12 @@ pub struct Send {
     pub at_ms: u64,
 }
 
-/// Longest offset a schedule may use: one hour.
-pub const MAX_OFFSET_MS: u64 = 3_600_000;
+/// Longest offset a schedule may use: 30 days, so one schedule can drive a
+/// long load test.
+pub const MAX_OFFSET_MS: u64 = 30 * 24 * 3_600_000;
+
+/// `MAX_OFFSET_MS` in words, for error messages.
+pub const MAX_OFFSET_TEXT: &str = "30 days";
 
 /// The most sends one schedule may plan. A tight `every` with a long `until`
 /// multiplies waves unboundedly (`every: 5, until: 1h` would be 720k sends);
@@ -302,7 +306,7 @@ pub fn plan(
                 let at_ms = wave_start.saturating_add(spacing.saturating_mul(k as u64));
                 if at_ms > MAX_OFFSET_MS {
                     return Err(at(format!(
-                        "`{tx}` would be sent {} after the start; the most is one hour",
+                        "`{tx}` would be sent {} after the start; the most is {MAX_OFFSET_TEXT}",
                         show_ms(at_ms)
                     )));
                 }
@@ -571,7 +575,7 @@ pub fn duration(text: &str) -> std::result::Result<u64, String> {
     number
         .checked_mul(scale)
         .filter(|ms| *ms <= MAX_OFFSET_MS)
-        .ok_or_else(|| format!("`{text}` is longer than one hour"))
+        .ok_or_else(|| format!("`{text}` is longer than {MAX_OFFSET_TEXT}"))
 }
 
 pub(crate) fn show_ms(ms: u64) -> String {
